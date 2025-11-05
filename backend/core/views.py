@@ -101,31 +101,53 @@ class ChatHistoryView(generics.ListAPIView):
     def get_queryset(self):
         return self.request.user.chat_history.order_by('-timestamp')[:20]  # Last 20
 
+
 @api_view(['POST'])
-@permission_classes([permissions.AllowAny])
+@permission_classes([permissions.IsAuthenticated])  # ✅ better than AllowAny
 def chat_view(request):
     user = request.user
-    data = json.loads(request.body)
-    message = data.get('message', '')
+    data = json.loads(request.body.decode('utf-8'))
+    message = data.get('message', '').strip()
 
     if not message:
         return Response({'error': 'Message required'}, status=400)
 
-    # Save user message
+    # ✅ Save user message
     ChatHistory.objects.create(user=user, role='user', content=message)
 
-    # Get response with context (last 10 for 5 exchanges)
-    full_history = list(ChatHistory.objects.filter(user=user).order_by('timestamp').values('role', 'content')[-10:])
-    response_text = get_chat_response(full_history, message)
+    # ✅ Safely get last 10 messages without any negative queryset slicing
+    recent_qs = (
+        ChatHistory.objects.filter(user=user)
+        .order_by('-timestamp')
+        .values('role', 'content')[:10]
+    )
+    recent_list = list(recent_qs)
+    recent_list.reverse()  # oldest first for conversation context
+    full_history = recent_list
 
-    # Save assistant
+    # ✅ Get AI response (wrap in try/except to handle errors)
+    try:
+        response_text = get_chat_response(full_history, message)
+    except Exception as e:
+        return Response({'error': f'AI response failed: {str(e)}'}, status=500)
+
+    # ✅ Save assistant response
     ChatHistory.objects.create(user=user, role='assistant', content=response_text)
 
-    # Stream chunks
+    # ✅ Stream chunks to frontend
     def event_stream():
-        for word in response_text.split():
-            yield f"data: {word}\n\n"
-            time.sleep(0.05)
+        words = response_text.split()
+        chunk_size = 6  # send 6 words at a time
+        for i in range(0, len(words), chunk_size):
+            chunk = " ".join(words[i:i+chunk_size])
+            if not chunk:
+                continue
+            yield f"data: {chunk}\n\n"
         yield "data: [DONE]\n\n"
 
-    return StreamingHttpResponse(event_stream(), content_type='text/event-stream')
+    response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
+    # Improve streaming behavior across proxies/browsers
+    response["Cache-Control"] = "no-cache"
+    response["X-Accel-Buffering"] = "no"  # Disable buffering on nginx if present
+    response["Connection"] = "keep-alive"
+    return response

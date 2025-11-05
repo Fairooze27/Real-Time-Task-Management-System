@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import axiosInstance from "../api/axiosInstance";
 import { useAuth } from "../contexts/AuthContext";
+import { SunIcon, MoonIcon } from "@heroicons/react/24/outline"; // Optional icons
+
 
 const Tasks = () => {
   const [tasks, setTasks] = useState([]);

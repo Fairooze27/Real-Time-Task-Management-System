@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Custom dark mode variant for Tailwind v4 */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer components {
   .chat-bubble {
     @apply max-w-[70%] p-2 my-2 rounded-lg;

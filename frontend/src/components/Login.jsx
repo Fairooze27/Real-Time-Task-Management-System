@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
+import { SunIcon, MoonIcon } from "@heroicons/react/24/outline"; // Optional icons
+
 
 const Login = () => {
   const [credentials, setCredentials] = useState({
