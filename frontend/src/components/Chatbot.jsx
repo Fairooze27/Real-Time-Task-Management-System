@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { Link } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance";
-import jsPDF from "jspdf"; // For PDF export (add to package.json if missing: npm i jspdf)
+import jsPDF from "jspdf";
 
 const Chatbot = () => {
   const { user } = useAuth();
@@ -15,9 +15,7 @@ const Chatbot = () => {
 
   useEffect(() => {
     fetchHistory();
-    // Set initial theme
-    document.body.classList.toggle("dark", theme === "dark");
-  }, [theme]);
+  }, []);
 
   const fetchHistory = async () => {
     try {
@@ -40,8 +38,8 @@ const Chatbot = () => {
     if (!input.trim()) return;
     const userMsg = { role: "user", content: input };
     setMessages((prev) => [...prev, userMsg]);
-    const tempBotMsg = { role: "assistant", content: "" }; // Temp for streaming
-    setMessages((prev) => [...prev, tempBotMsg]);
+    const tempBotMsgIndex = messages.length; // Track index for update
+    setMessages((prev) => [...prev, { role: "assistant", content: "" }]);
     setInput("");
     setLoading(true);
     setStreamReply("");
@@ -50,7 +48,7 @@ const Chatbot = () => {
       const res = await fetch(`${axiosInstance.defaults.baseURL}chat/`, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${localStorage.getItem("access_token")}`, // Use access_token from localStorage
+          Authorization: `Bearer ${localStorage.getItem("access_token")}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ message: input }),
@@ -73,10 +71,10 @@ const Chatbot = () => {
             if (data === "[DONE]") break;
             botReply += data + " ";
             setStreamReply(botReply.trim());
-            // Update last message with stream
+            // Update specific message
             setMessages((prev) => {
               const updated = [...prev];
-              updated[updated.length - 1] = {
+              updated[tempBotMsgIndex + 1] = {
                 role: "assistant",
                 content: botReply.trim(),
               };
@@ -89,7 +87,7 @@ const Chatbot = () => {
       console.error("Stream error:", err);
       setMessages((prev) => {
         const updated = [...prev];
-        updated[updated.length - 1] = {
+        updated[tempBotMsgIndex + 1] = {
           role: "assistant",
           content: "Error: Could not get response.",
         };
@@ -117,36 +115,34 @@ const Chatbot = () => {
     const newTheme = theme === "light" ? "dark" : "light";
     setTheme(newTheme);
     document.body.classList.toggle("dark", newTheme === "dark");
+    console.log("Theme toggled to:", newTheme); // Debug
   };
 
   return (
     <div className="flex flex-col h-screen bg-gray-50 dark:bg-gray-900">
-      {/* Header */}
-      <div className="flex justify-between items-center p-4 border-b border-gray-200 dark:border-gray-700 bg-primary text-white shadow-lg">
+      <div className="flex justify-between items-center p-4 border-b border-gray-200 dark:border-gray-700 bg-[#6f42c1] text-white shadow-lg">
         <h1 className="text-xl font-semibold">AI Chatbot Assistant</h1>
         <div className="flex gap-3">
           <button
             onClick={toggleTheme}
-            className="bg-white text-primary px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-100 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600 transition-colors"
+            className="bg-white text-[#6f42c1] px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-100 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600 transition-colors"
           >
-            {theme === "light" ? "Dark Mode" : "Light Mode"}
+            {theme === "light" ? "🌙 Dark" : "☀️ Light"}
           </button>
           <button
             onClick={downloadPDF}
-            className="bg-white text-primary px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-100 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600 transition-colors"
+            className="bg-white text-[#6f42c1] px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-100 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600 transition-colors"
           >
-            Download PDF
+            PDF
           </button>
           <Link
             to="/"
-            className="bg-white text-primary px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-100 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600 transition-colors"
+            className="bg-white text-[#6f42c1] px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-100 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600 transition-colors"
           >
             Dashboard
           </Link>
         </div>
       </div>
-
-      {/* Messages */}
       <div
         className="flex-1 overflow-y-auto p-4 space-y-4"
         ref={messagesEndRef}
@@ -161,7 +157,7 @@ const Chatbot = () => {
             <div
               className={`max-w-xs md:max-w-md p-3 rounded-xl shadow-md ${
                 msg.role === "user"
-                  ? "bg-primary text-white rounded-br-sm"
+                  ? "bg-[#6f42c1] text-white rounded-br-sm"
                   : "bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-bl-sm"
               }`}
             >
@@ -173,29 +169,27 @@ const Chatbot = () => {
           <div className="flex justify-start">
             <div className="max-w-xs md:max-w-md p-3 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-bl-sm shadow-md">
               <div className="flex items-center gap-2">
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-[#6f42c1]"></div>
                 <p>{streamReply || "Typing..."}</p>
               </div>
             </div>
           </div>
         )}
       </div>
-
-      {/* Input */}
       <div className="p-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
         <div className="flex gap-2">
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyPress={(e) => e.key === "Enter" && sendMessage()}
-            className="flex-1 border border-gray-300 dark:border-gray-600 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400"
+            className="flex-1 border border-gray-300 dark:border-gray-600 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6f42c1] focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400"
             placeholder="Ask something..."
             disabled={loading}
           />
           <button
             onClick={sendMessage}
             disabled={loading || !input.trim()}
-            className="bg-primary hover:bg-opacity-90 text-white px-6 py-3 rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            className="bg-[#6f42c1] hover:bg-purple-700 text-white px-6 py-3 rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Send
           </button>

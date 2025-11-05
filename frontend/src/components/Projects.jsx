@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { Link } from "react-router-dom";
 import axiosInstance from "../api/axiosInstance";
+import { SunIcon, MoonIcon } from "@heroicons/react/24/outline"; // Optional icons
+
 
 const Projects = () => {
   const { user } = useAuth();
